@@ -1,10 +1,16 @@
-const ACTIVE_THRESHOLD_SEC = 25 * 60;
+const DEFAULT_THRESHOLD_MIN = 25;
 const BREAK_DURATION_SEC = 10 * 60;
 const SNOOZE_DURATION_SEC = 5 * 60;
 const TICK_PERIOD_MIN = 1;
 
 function defaultState() {
-  return { state: "idle", activeSeconds: 0, breakEnd: 0, snoozeUntil: 0 };
+  return {
+    state: "idle",
+    activeSeconds: 0,
+    breakEnd: 0,
+    snoozeUntil: 0,
+    thresholdMinutes: DEFAULT_THRESHOLD_MIN,
+  };
 }
 
 async function getState() {
@@ -44,8 +50,9 @@ async function snoozeBreak() {
   await broadcast({ type: "hideOverlay" });
 }
 
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.storage.local.set(defaultState());
+chrome.runtime.onInstalled.addListener(async () => {
+  const existing = await chrome.storage.local.get(Object.keys(defaultState()));
+  await chrome.storage.local.set({ ...defaultState(), ...existing });
   chrome.alarms.create("tick", { periodInMinutes: TICK_PERIOD_MIN });
 });
 
@@ -67,7 +74,8 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
       const latest = await getState();
       if (latest.state !== "idle") return;
       const activeSeconds = latest.activeSeconds + 60;
-      if (activeSeconds >= ACTIVE_THRESHOLD_SEC) {
+      const thresholdSec = (latest.thresholdMinutes || DEFAULT_THRESHOLD_MIN) * 60;
+      if (activeSeconds >= thresholdSec) {
         await startBreak();
       } else {
         await setState({ activeSeconds });
