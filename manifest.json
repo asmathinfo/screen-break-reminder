@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Screen Break Reminder",
+  "version": "1.0.0",
+  "description": "Tracks active browser use automatically and locks the browser for a break every 25 minutes.",
+  "permissions": ["idle", "storage", "alarms", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  }
+}

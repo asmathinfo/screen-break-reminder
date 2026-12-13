@@ -1,0 +1,83 @@
+const ACTIVE_THRESHOLD_SEC = 25 * 60;
+const BREAK_DURATION_SEC = 10 * 60;
+const SNOOZE_DURATION_SEC = 5 * 60;
+const TICK_PERIOD_MIN = 1;
+
+function defaultState() {
+  return { state: "idle", activeSeconds: 0, breakEnd: 0, snoozeUntil: 0 };
+}
+
+async function getState() {
+  const stored = await chrome.storage.local.get(Object.keys(defaultState()));
+  return { ...defaultState(), ...stored };
+}
+
+async function setState(patch) {
+  await chrome.storage.local.set(patch);
+}
+
+async function broadcast(message) {
+  const tabs = await chrome.tabs.query({});
+  for (const tab of tabs) {
+    chrome.tabs.sendMessage(tab.id, message).catch(() => {});
+  }
+}
+
+async function startBreak() {
+  const breakEnd = Date.now() + BREAK_DURATION_SEC * 1000;
+  await setState({ state: "break", activeSeconds: 0, breakEnd, snoozeUntil: 0 });
+  chrome.alarms.create("breakEnd", { when: breakEnd });
+  await broadcast({ type: "showOverlay", breakEnd });
+}
+
+async function endBreak() {
+  await setState({ state: "idle", activeSeconds: 0, breakEnd: 0, snoozeUntil: 0 });
+  chrome.alarms.clear("breakEnd");
+  await broadcast({ type: "hideOverlay" });
+}
+
+async function snoozeBreak() {
+  const snoozeUntil = Date.now() + SNOOZE_DURATION_SEC * 1000;
+  await setState({ state: "snoozed", breakEnd: 0, snoozeUntil });
+  chrome.alarms.clear("breakEnd");
+  chrome.alarms.create("resumeBreak", { when: snoozeUntil });
+  await broadcast({ type: "hideOverlay" });
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.storage.local.set(defaultState());
+  chrome.alarms.create("tick", { periodInMinutes: TICK_PERIOD_MIN });
+});
+
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name === "breakEnd") {
+    await endBreak();
+    return;
+  }
+  if (alarm.name === "resumeBreak") {
+    await startBreak();
+    return;
+  }
+  if (alarm.name === "tick") {
+    const current = await getState();
+    if (current.state !== "idle") return;
+
+    chrome.idle.queryState(60, async (idleState) => {
+      if (idleState !== "active") return;
+      const latest = await getState();
+      if (latest.state !== "idle") return;
+      const activeSeconds = latest.activeSeconds + 60;
+      if (activeSeconds >= ACTIVE_THRESHOLD_SEC) {
+        await startBreak();
+      } else {
+        await setState({ activeSeconds });
+      }
+    });
+  }
+});
+
+chrome.runtime.onMessage.addListener((message) => {
+  if (message?.type === "snooze") {
+    snoozeBreak();
+  }
+});
