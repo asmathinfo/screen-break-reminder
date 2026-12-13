@@ -2,6 +2,8 @@
 
 A Chrome extension that tracks how long you've been actively using the browser and locks every tab for a break once you've gone too long without one.
 
+![Popup and break overlay](screenshot.png)
+
 ## How it works
 
 - Uses Chrome's idle API to track active browser use. Time spent idle doesn't count.
