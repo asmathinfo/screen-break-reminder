@@ -24,11 +24,19 @@
     .threshold-options button.selected {
       border-color: #378ADD; color: #378ADD; font-weight: 500;
     }
+    .custom-row { display: flex; gap: 6px; margin-top: 8px; }
+    .custom-row input {
+      flex: 1; min-width: 0; padding: 6px 8px; font-size: 12px;
+      border-radius: 8px; border: 1px solid #ccc;
+    }
+    .custom-row button { width: auto; margin-top: 0; padding: 6px 12px; }
+    .error-text { color: #c0392b; font-size: 11px; margin: 4px 0 0; }
   </style>
 </head>
 <body>
   <h1>Screen break reminder</h1>
-  <div id="content"></div>
+  <div id="statusArea"></div>
+  <div id="pickerArea"></div>
   <script src="popup.js"></script>
 </body>
 </html>
