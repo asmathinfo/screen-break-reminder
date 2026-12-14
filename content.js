@@ -1,5 +1,7 @@
 const OVERLAY_ID = "__screen_break_overlay__";
 let countdownTimer = null;
+let readyTimer = null;
+let refs = null;
 
 function formatTime(seconds) {
   const m = Math.floor(seconds / 60).toString().padStart(2, "0");
@@ -30,7 +32,7 @@ function showOverlay(breakEnd) {
   title.style.cssText = "font-size: 18px; font-weight: 500; margin: 0 0 8px;";
 
   const body = document.createElement("p");
-  body.textContent = "You've been active for 25 minutes. Step away for 10.";
+  body.textContent = "Step away from the screen until the timer runs out.";
   body.style.cssText = "font-size: 13px; color: #ccc; margin: 0 0 20px;";
 
   const clock = document.createElement("div");
@@ -56,13 +58,30 @@ function showOverlay(breakEnd) {
   document.documentElement.style.overflow = "hidden";
   (document.body || document.documentElement).appendChild(overlay);
 
+  refs = { title, body, clock, snoozeBtn };
+
   const tick = () => {
     const remaining = Math.max(0, Math.round((breakEnd - Date.now()) / 1000));
     clock.textContent = formatTime(remaining);
-    if (remaining <= 0) hideOverlay();
+    if (remaining <= 0) showBreakOver();
   };
   tick();
   countdownTimer = setInterval(tick, 1000);
+}
+
+function showBreakOver() {
+  if (!document.getElementById(OVERLAY_ID) || !refs) return;
+  if (countdownTimer) {
+    clearInterval(countdownTimer);
+    countdownTimer = null;
+  }
+  refs.title.textContent = "Break's over";
+  refs.body.textContent = "You can use the browser again.";
+  refs.clock.textContent = "";
+  refs.snoozeBtn.style.display = "none";
+
+  if (readyTimer) clearTimeout(readyTimer);
+  readyTimer = setTimeout(hideOverlay, 3000);
 }
 
 function hideOverlay() {
@@ -73,10 +92,16 @@ function hideOverlay() {
     clearInterval(countdownTimer);
     countdownTimer = null;
   }
+  if (readyTimer) {
+    clearTimeout(readyTimer);
+    readyTimer = null;
+  }
+  refs = null;
 }
 
 chrome.runtime.onMessage.addListener((message) => {
   if (message?.type === "showOverlay") showOverlay(message.breakEnd);
+  if (message?.type === "breakOver") showBreakOver();
   if (message?.type === "hideOverlay") hideOverlay();
 });
 

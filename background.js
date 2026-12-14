@@ -1,7 +1,8 @@
 const DEFAULT_THRESHOLD_MIN = 25;
-const BREAK_DURATION_SEC = 10 * 60;
+const DEFAULT_BREAK_MIN = 10;
 const SNOOZE_DURATION_SEC = 5 * 60;
-const TICK_PERIOD_MIN = 1;
+const TICK_PERIOD_MIN = 0.5;
+const TICK_PERIOD_SEC = TICK_PERIOD_MIN * 60;
 
 function defaultState() {
   return {
@@ -10,6 +11,7 @@ function defaultState() {
     breakEnd: 0,
     snoozeUntil: 0,
     thresholdMinutes: DEFAULT_THRESHOLD_MIN,
+    breakMinutes: DEFAULT_BREAK_MIN,
   };
 }
 
@@ -30,7 +32,9 @@ async function broadcast(message) {
 }
 
 async function startBreak() {
-  const breakEnd = Date.now() + BREAK_DURATION_SEC * 1000;
+  const latest = await getState();
+  const breakDurationSec = (latest.breakMinutes || DEFAULT_BREAK_MIN) * 60;
+  const breakEnd = Date.now() + breakDurationSec * 1000;
   await setState({ state: "break", activeSeconds: 0, breakEnd, snoozeUntil: 0 });
   chrome.alarms.create("breakEnd", { when: breakEnd });
   await broadcast({ type: "showOverlay", breakEnd });
@@ -39,7 +43,7 @@ async function startBreak() {
 async function endBreak() {
   await setState({ state: "idle", activeSeconds: 0, breakEnd: 0, snoozeUntil: 0 });
   chrome.alarms.clear("breakEnd");
-  await broadcast({ type: "hideOverlay" });
+  await broadcast({ type: "breakOver" });
 }
 
 async function snoozeBreak() {
@@ -69,11 +73,11 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     const current = await getState();
     if (current.state !== "idle") return;
 
-    chrome.idle.queryState(60, async (idleState) => {
+    chrome.idle.queryState(TICK_PERIOD_SEC, async (idleState) => {
       if (idleState !== "active") return;
       const latest = await getState();
       if (latest.state !== "idle") return;
-      const activeSeconds = latest.activeSeconds + 60;
+      const activeSeconds = latest.activeSeconds + TICK_PERIOD_SEC;
       const thresholdSec = (latest.thresholdMinutes || DEFAULT_THRESHOLD_MIN) * 60;
       if (activeSeconds >= thresholdSec) {
         await startBreak();

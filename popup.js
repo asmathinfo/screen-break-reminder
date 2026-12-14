@@ -1,9 +1,12 @@
 const DEFAULT_THRESHOLD_MIN = 25;
-const THRESHOLD_OPTIONS_MIN = [2, 10, 25, 30];
+const DEFAULT_BREAK_MIN = 10;
+const THRESHOLD_OPTIONS_MIN = [1, 2, 5, 10, 25, 30];
+const BREAK_OPTIONS_MIN = [2, 5, 10, 15, 30];
 const MIN_CUSTOM_MINUTES = 1;
 const MAX_CUSTOM_MINUTES = 180;
 
 let lastThresholdMinutes = null;
+let lastBreakMinutes = null;
 
 function formatTime(seconds) {
   const m = Math.floor(seconds / 60).toString().padStart(2, "0");
@@ -11,38 +14,35 @@ function formatTime(seconds) {
   return `${m}:${s}`;
 }
 
-function setThreshold(minutes) {
-  chrome.storage.local.set({ thresholdMinutes: minutes });
-}
-
-function renderPicker(selectedMinutes) {
-  if (selectedMinutes === lastThresholdMinutes) return;
-  lastThresholdMinutes = selectedMinutes;
-
-  const wrap = document.getElementById("pickerArea");
-  const presetButtons = THRESHOLD_OPTIONS_MIN.map(
-    (min) =>
-      `<button data-min="${min}" class="${min === selectedMinutes ? "selected" : ""}">${min}m</button>`
-  ).join("");
+function buildPicker({ containerId, label, options, selected, storageKey, customIdPrefix }) {
+  const wrap = document.getElementById(containerId);
+  const presetButtons = options
+    .map(
+      (min) =>
+        `<button data-min="${min}" class="${min === selected ? "selected" : ""}">${min}m</button>`
+    )
+    .join("");
 
   wrap.innerHTML = `
-    <div class="threshold-label">Break every</div>
-    <div class="threshold-options" id="thresholdOptions">${presetButtons}</div>
+    <div class="threshold-label">${label}</div>
+    <div class="threshold-options">${presetButtons}</div>
     <div class="custom-row">
-      <input type="number" id="customMinutes" min="${MIN_CUSTOM_MINUTES}" max="${MAX_CUSTOM_MINUTES}" placeholder="Custom minutes" />
-      <button id="customSetBtn">Set</button>
+      <input type="number" id="${customIdPrefix}Input" min="${MIN_CUSTOM_MINUTES}" max="${MAX_CUSTOM_MINUTES}" placeholder="Custom minutes" />
+      <button id="${customIdPrefix}SetBtn">Set</button>
     </div>
-    <p class="error-text" id="customError" style="display:none"></p>
+    <p class="error-text" id="${customIdPrefix}Error" style="display:none"></p>
   `;
 
-  wrap.querySelectorAll("#thresholdOptions button").forEach((btn) => {
-    btn.addEventListener("click", () => setThreshold(Number(btn.dataset.min)));
+  wrap.querySelectorAll(".threshold-options button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      chrome.storage.local.set({ [storageKey]: Number(btn.dataset.min) });
+    });
   });
 
-  const customInput = document.getElementById("customMinutes");
-  const errorEl = document.getElementById("customError");
+  const customInput = document.getElementById(`${customIdPrefix}Input`);
+  const errorEl = document.getElementById(`${customIdPrefix}Error`);
 
-  document.getElementById("customSetBtn").addEventListener("click", () => {
+  document.getElementById(`${customIdPrefix}SetBtn`).addEventListener("click", () => {
     const value = Number(customInput.value);
     if (!customInput.value || !Number.isFinite(value) || value < MIN_CUSTOM_MINUTES || value > MAX_CUSTOM_MINUTES) {
       errorEl.textContent = `Enter a number between ${MIN_CUSTOM_MINUTES} and ${MAX_CUSTOM_MINUTES}`;
@@ -50,14 +50,40 @@ function renderPicker(selectedMinutes) {
       return;
     }
     errorEl.style.display = "none";
-    setThreshold(Math.round(value));
+    chrome.storage.local.set({ [storageKey]: Math.round(value) });
   });
+}
+
+function renderPickers(thresholdMinutes, breakMinutes) {
+  if (thresholdMinutes !== lastThresholdMinutes) {
+    lastThresholdMinutes = thresholdMinutes;
+    buildPicker({
+      containerId: "thresholdArea",
+      label: "Break every",
+      options: THRESHOLD_OPTIONS_MIN,
+      selected: thresholdMinutes,
+      storageKey: "thresholdMinutes",
+      customIdPrefix: "threshold",
+    });
+  }
+  if (breakMinutes !== lastBreakMinutes) {
+    lastBreakMinutes = breakMinutes;
+    buildPicker({
+      containerId: "breakArea",
+      label: "Break length",
+      options: BREAK_OPTIONS_MIN,
+      selected: breakMinutes,
+      storageKey: "breakMinutes",
+      customIdPrefix: "break",
+    });
+  }
 }
 
 function renderStatus(data) {
   const el = document.getElementById("statusArea");
   const state = data.state || "idle";
   const thresholdMinutes = data.thresholdMinutes || DEFAULT_THRESHOLD_MIN;
+  const breakMinutes = data.breakMinutes || DEFAULT_BREAK_MIN;
 
   if (state === "break") {
     const remaining = Math.max(0, Math.round((data.breakEnd - Date.now()) / 1000));
@@ -86,12 +112,12 @@ function renderStatus(data) {
     `;
   }
 
-  renderPicker(thresholdMinutes);
+  renderPickers(thresholdMinutes, breakMinutes);
 }
 
 function render() {
   chrome.storage.local.get(
-    ["state", "activeSeconds", "breakEnd", "snoozeUntil", "thresholdMinutes"],
+    ["state", "activeSeconds", "breakEnd", "snoozeUntil", "thresholdMinutes", "breakMinutes"],
     renderStatus
   );
 }

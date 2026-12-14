@@ -8,9 +8,9 @@ A Chrome extension that tracks how long you've been actively using the browser a
 
 - Uses Chrome's idle API to track active browser use. Time spent idle doesn't count.
 - Once active use reaches the chosen interval, every open tab gets a full-screen overlay that blocks interaction with the page underneath.
-- The overlay stays up for 10 minutes, then clears on its own.
+- The overlay shows a countdown, then switches to "Break's over — you can use the browser again" and clears itself a few seconds later.
 - A "Snooze 5m" button puts the break off for 5 minutes before it comes back.
-- The interval is set from the popup: 2, 10, 25, or 30 minutes (25 by default).
+- Both the interval ("Break every": 1, 2, 5, 10, 25, 30 minutes or a custom value) and the break length ("Break length": 2, 5, 10, 15, 30 minutes or a custom value) are set from the popup. Defaults are 25 and 10 minutes.
 
 ## Installation
 
