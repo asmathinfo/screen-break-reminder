@@ -54,10 +54,20 @@ async function snoozeBreak() {
   await broadcast({ type: "hideOverlay" });
 }
 
+async function injectIntoExistingTabs() {
+  const tabs = await chrome.tabs.query({ url: ["http://*/*", "https://*/*"] });
+  for (const tab of tabs) {
+    chrome.scripting
+      .executeScript({ target: { tabId: tab.id }, files: ["content.js"] })
+      .catch(() => {});
+  }
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   const existing = await chrome.storage.local.get(Object.keys(defaultState()));
   await chrome.storage.local.set({ ...defaultState(), ...existing });
   chrome.alarms.create("tick", { periodInMinutes: TICK_PERIOD_MIN });
+  await injectIntoExistingTabs();
 });
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {

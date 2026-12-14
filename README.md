@@ -20,7 +20,8 @@ A Chrome extension that tracks how long you've been actively using the browser a
 
 ## Limitations
 
-The lock only applies inside the browser. It can't block the address bar, keyboard shortcuts like Ctrl+T, or anything outside Chrome — that would need a separate OS-level app, not an extension.
+- The lock only applies inside the browser. It can't block the address bar, keyboard shortcuts like Ctrl+T, or anything outside Chrome — that would need a separate OS-level app, not an extension.
+- It covers every `http`/`https` tab, including ones that were already open when the extension loaded. Chrome itself doesn't allow content scripts on `chrome://` pages, the Chrome Web Store, or `file://` pages (unless you turn on "Allow access to file URLs" for this extension), so the lock won't appear there.
 
 ## Files
 
